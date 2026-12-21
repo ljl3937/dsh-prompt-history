@@ -35,8 +35,6 @@ jobs:
           BEFORE=$(git rev-parse HEAD)
           git merge --ff-only upstream/main
           AFTER=$(git rev-parse HEAD)
-          echo "before=$BEFORE" >> "$GITHUB_OUTPUT"
-          echo "after=$AFTER" >> "$GITHUB_OUTPUT"
           if [ "$BEFORE" = "$AFTER" ]; then
             echo "main 已是最新（$AFTER）"
           else
