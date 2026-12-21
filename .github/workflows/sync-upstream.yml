@@ -1,0 +1,48 @@
+# 每天把 fork 的 main 快进到上游 main（纯镜像，不合入任何本地提交）。
+# 定时 workflow 只从默认分支运行，所以本文件放在默认分支 `sync` 上；
+# `main` 上永远只有上游的提交，本地 `git merge --ff-only upstream/main` 不会冲突。
+#
+# 功能分支不自动 rebase：需要人看冲突。上游改写历史时 ff-only 会失败并亮红灯，
+# 这是有意为之——绝不自动强推。
+name: Sync main from upstream
+
+on:
+  schedule:
+    - cron: '0 3 * * *' # 每天 03:00 UTC = 11:00 北京时间（GitHub 可能延迟几分钟到更久）
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Add upstream and fast-forward main
+        run: |
+          git remote add upstream https://github.com/Xiaofei-fei/dsh-prompt-history.git
+          git fetch upstream main
+          BEFORE=$(git rev-parse HEAD)
+          git merge --ff-only upstream/main
+          AFTER=$(git rev-parse HEAD)
+          echo "before=$BEFORE" >> "$GITHUB_OUTPUT"
+          echo "after=$AFTER" >> "$GITHUB_OUTPUT"
+          if [ "$BEFORE" = "$AFTER" ]; then
+            echo "main 已是最新（$AFTER）"
+          else
+            echo "main 快进 $BEFORE -> $AFTER"
+            git log --oneline "$BEFORE..$AFTER"
+          fi
+
+      - name: Push main to fork
+        run: git push origin main
